@@ -45,26 +45,30 @@ let dots=[],H=900,anim,opened=false;
 const img=new Image();
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
 function prepare(){
-  const cols=90,cell=900/cols,rows=Math.round(cols*img.naturalHeight/img.naturalWidth),t=document.createElement('canvas');
+  const cols=160,cell=900/cols,rows=Math.round(cols*img.naturalHeight/img.naturalWidth),t=document.createElement('canvas');
   t.width=cols;t.height=rows;const g=t.getContext('2d');g.drawImage(img,0,0,cols,rows);
   const p=g.getImageData(0,0,cols,rows).data;
   dots=[];
-  for(let i=0;i<cols*rows;i++){const v=(.299*p[i*4]+.587*p[i*4+1]+.114*p[i*4+2])/255;dots.push({x:(i%cols+.5)*cell,y:(Math.floor(i/cols)+.5)*cell,v})}
+  const L=[];for(let i=0;i<cols*rows;i++)L.push(.299*p[i*4]+.587*p[i*4+1]+.114*p[i*4+2]);
+  const q=[...L].sort((a,b)=>a-b),lo=q[Math.floor(q.length*.02)],hi=q[Math.floor(q.length*.98)];
+  for(let i=0;i<cols*rows;i++){const v=Math.max(0,Math.min(1,(L[i]-lo)/(hi-lo||1)));dots.push({x:(i%cols+.5)*cell,y:(Math.floor(i/cols)+.5)*cell,v})}
   H=rows*cell;c.width=900;c.height=H;
   if(opened)play();
 }
 function play(){
   if(!dots.length)return;
   cancelAnimationFrame(anim);c.hidden=false;$('wish').hidden=false;
+  let done=null;
   const start=performance.now(),R=Math.min(900,H)/40;
   const step=now=>{
     const sec=Math.max(0,now-start)/1000,fly=ease(sec/1.3),m=ease((sec-2.4)/1.8),beat=1+.07*Math.pow(Math.abs(Math.sin(sec*4)),6);
     x.clearRect(0,0,900,H);x.fillStyle='#fff1dc';
-    dots.forEach((d,i)=>{
+    if(done)x.drawImage(done,0,0);else dots.forEach((d,i)=>{
       const a=i*2.39996,f=Math.sqrt((i*.618)%1),h=Math.sin(a),far=700*(1-fly),sp=a+sec*3;
       const bx=450+16*h*h*h*f*R*beat+Math.cos(sp)*far,by=H/2-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*f*R*beat+Math.sin(sp)*far;
-      x.beginPath();x.arc(bx+(d.x-bx)*m,by+(d.y-by)*m,5.2*Math.sqrt(Math.max(d.v,.35*(1-m))),0,7);x.fill();
+      x.beginPath();x.arc(bx+(d.x-bx)*m,by+(d.y-by)*m,3.1*Math.sqrt(Math.max(d.v,.35*(1-m))),0,7);x.fill();
     });
+    if(!done&&m===1){done=document.createElement('canvas');done.width=900;done.height=H;done.getContext('2d').drawImage(c,0,0)}
     if(m>.8){x.fillStyle='#ff4d7a';for(let j=0;j<14;j++){x.font=22+j%4*10+'px serif';x.fillText('♥',j*211%860+20+Math.sin(sec*2+j)*25,H+40-(sec*(60+j*7)+j*137)%(H+80))}}
     anim=requestAnimationFrame(step);
   };
@@ -97,7 +101,32 @@ async function lock(file){
 if(locking){$('go').hidden=true;$('pickbox').hidden=false}
 else if(location.hash)unlock();
 else img.onerror();
-$('go').onclick=()=>{opened=true;$('go').hidden=true;$('wish').hidden=false;play()};
+const song=new Audio('song.mp3');song.loop=true;
+let ac;
+function beats(){
+  if(ac||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  ac=new AC();const an=ac.createAnalyser();an.fftSize=256;
+  ac.createMediaElementSource(song).connect(an);an.connect(ac.destination);ac.resume();
+  const data=new Uint8Array(an.frequencyBinCount),moon=document.querySelector('.moon');
+  let avg=0,kick=0;
+  (function tick(){
+    an.getByteFrequencyData(data);
+    const bass=(data[0]+data[1]+data[2]+data[3])/1020;
+    kick=Math.max(kick*.85,Math.min(1,(bass-avg)*6));avg+=(bass-avg)*.08;
+    c.style.transform=`scale(${1+kick*.05})`;
+    c.style.filter=`drop-shadow(0 0 ${kick*22}px #ff5f8f)`;
+    document.querySelector('h1').style.transform=`scale(${1+kick*.07})`;
+    moon.style.filter=`drop-shadow(0 0 ${18+kick*30}px #ffe9a8)`;
+    requestAnimationFrame(tick);
+  })();
+}
+function music(){
+  if(locking)return;
+  song.play().then(beats).catch(e=>{$('days').textContent='Gaana nahi chala ('+e.name+'). Screen pe ek baar tap karo.'});
+}
+document.addEventListener('click',()=>{if(opened){if(song.paused)music();else if(ac)ac.resume()}});
+$('go').onclick=()=>{music();opened=true;$('go').hidden=true;$('wish').hidden=false;play()};
 $('again').onclick=play;
 $('f').onchange=e=>{const f=e.target.files[0];if(!f)return;if(locking)lock(f);else img.src=URL.createObjectURL(f)};
 </script>
