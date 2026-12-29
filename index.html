@@ -42,6 +42,11 @@ for(let i=0;i<90;i++)add('star',`left:${Math.random()*100}%;top:${Math.random()*
 const now=new Date(),bday=new Date(now.getFullYear(),11,30),left=Math.ceil((bday-now)/864e5);
 $('days').textContent=left>0?`${left} din baaki hain 30 December mein 🎂`:'30 December 🎂';
 let dots=[],H=900,anim,opened=false;
+if(now.getMonth()===11&&now.getDate()>=30){
+  document.querySelector('h1').innerHTML='Happy Birthday,<br>Aditi ♥';
+  document.title='Happy Birthday, Aditi';
+  $('days').textContent='Aaj ka din tumhara hai 🎂';
+}
 const img=new Image();
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
 function prepare(){
